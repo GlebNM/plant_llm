@@ -1,2 +1,4 @@
 google-colab-cli==0.7.5
 nbformat==5.11.1
+datasets==4.8.5
+matplotlib==3.11.2

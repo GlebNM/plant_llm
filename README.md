@@ -1,40 +1,25 @@
 # Plant Care LoRA
 
-## Data
+Fine-tuning and evaluation of Qwen3.5-4B for Russian plant-care questions.
 
-Obtain the input files separately and upload them to Colab.
+## Notebooks
 
-| Files | Colab location |
+| Notebook | Task |
 |---|---|
-| `questions.jsonl` with 15 initial questions | `/content/data/evaluation/init_questions/questions.jsonl` |
-| `questions.jsonl` with 300 evaluation questions | `/content/data/prepared/plant_care_pilot/questions.jsonl` |
-| `train.jsonl` and `validation.jsonl` | `/content/data/prepared/plant_care_train_1000/` |
+| [01 — Baseline](notebooks/01_qwen35_baseline.ipynb) | Generate answers to the 15 initial questions. |
+| [02 — Evaluation questions](notebooks/02_qwen35_plant_care_pilot.ipynb) | Generate baseline answers to the 300 evaluation questions. |
+| [04 — SFT](notebooks/04_qwen35_4b_plant_lora.ipynb) | Train a LoRA adapter on 800 examples and evaluate it on 200. |
+| [05 — SFT answers](notebooks/05_qwen35_4b_lora_pilot.ipynb) | Generate answers to the 300 questions with the SFT adapter. |
+| [06 — DPO](notebooks/06_qwen35_4b_plant_dpo.ipynb) | Train the SFT adapter for two more epochs on preference pairs. |
 
-## Run
+Run each notebook from top to bottom on a T4. In notebook 06, set `DATA_DIR`, `SFT_DIR` and `RUN_DIR` in the first configuration cell. The default is `PAIRS = 94`. Use `PAIRS = 130` for the larger training set. Both use eight validation pairs.
 
-Use Google Colab with an NVIDIA T4. Upload the inputs to the paths above and run each notebook from top to bottom. Use a fresh runtime when switching between training and generation.
+## Data preparation
 
-| Order | Notebook | Task |
-|---|---|---|
-| 1 | [01 — Baseline](notebooks/01_qwen35_baseline.ipynb) | Generate answers to the 15 initial questions. |
-| 2 | [02 — Evaluation questions](notebooks/02_qwen35_plant_care_pilot.ipynb) | Generate baseline answers to the 300 evaluation questions. |
-| 3 | [04 — Training](notebooks/04_qwen35_4b_plant_lora.ipynb) | Train LoRA on 800 examples, with 200 validation examples. |
-| 4 | [05 — LoRA answers](notebooks/05_qwen35_4b_lora_pilot.ipynb) | Answer the same 300 questions with the adapter. |
+The root scripts collect forum questions, annotate plant-care answers and prepare the SFT split. For DPO, [dpo_second_data.py](scripts/dpo_second_data.py) selects the questions, [dpo_label.py](scripts/dpo_label.py) ranks the answers, and [dpo_second_pairs.py](scripts/dpo_second_pairs.py) builds the training and validation pairs.
 
-Before running 05, copy `answers.jsonl` and `config.json` from 02 to `/content/data/runs/plant_care_pilot/qwen35_4b_nonthinking/`. Copy the `adapter/` folder from 04 to `/content/data/runs/plant_care_train_1000/qwen35_4b_lora/adapter/`, or use a separately supplied adapter at that path.
+## Evaluation
 
-## LLM evaluation
+[Evaluate SFT answers](scripts/evaluate.py) against question-specific criteria, or use [dpo_second_eval.py](scripts/dpo_second_eval.py) to compare SFT and DPO on clarification questions. [dpo_second_examples.py](scripts/dpo_second_examples.py) extracts examples for the report. [dpo_plots.py](scripts/dpo_plots.py) plots training loss and preference scores.
 
-Download `answers.jsonl` from 05. Run locally with the separately supplied `cards.jsonl` in the benchmark folder. Codex authentication (codex subscription) is required.
-
-```bash
-python3.12 -m venv .venv
-.venv/bin/pip install -r requirements-evaluation.txt
-.venv/bin/python scripts/evaluate.py \
-  --run-dir data/runs/plant_care_pilot/lora_evaluation \
-  --benchmark path/to/benchmark \
-  --answers path/to/answers.jsonl \
-  --model gpt-6.1-sol --effort high
-```
-
-UPD: gpt-6.2-sol was realsed recently and it's slightly more token efficient. A better idea is to run it. However, reports and metrics were obtained using gpt-6.1-sol.
+The original SFT evaluation used gpt-6.1-sol. The DPO clarification experiment used gpt-6.2-sol. The evaluation code is in [src/evaluation](src/evaluation).

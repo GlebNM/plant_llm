@@ -287,9 +287,14 @@ class RecordedTransport(httpx2.AsyncBaseTransport):
             raise BudgetExceeded(f"Request input estimate {estimated_input} exceeds {input_limit}")
         output_limit = payload.get("max_output_tokens")
         if not output_limit:
-            if payload.get("model") != "gpt-6.1-sol":
+            if payload.get("model") == "gpt-6.1-sol":
+                output_limit = 128000
+            elif payload.get("model") == "gpt-6.2-sol" and self.journal.db.execute(
+                "SELECT 1 FROM budgets WHERE phase=? AND max_tokens=?", (phase, UNLIMITED_TOKENS)
+            ).fetchone():
+                output_limit = 0
+            else:
                 raise BudgetExceeded("Model output ceiling is not registered")
-            output_limit = 128000
         input_reservation = max(estimated_input, len(json.dumps(canonical,ensure_ascii=False).encode()) + 1024)
         while True:
             await self.await_cooldown()
